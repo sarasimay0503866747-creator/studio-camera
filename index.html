@@ -55,7 +55,12 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #status{min-height:24px;text-align:center;font-weight:700}
 .panel{position:absolute;bottom:0;inset-inline:0;background:rgba(6,28,40,.96);padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:none}
 .panel.on{display:block}.panel label{display:flex;align-items:center;gap:10px;margin:6px 0}.panel input{flex:1}
-@media(prefers-reduced-motion:reduce){.rec{transition:none}}
+.orb{display:none;position:absolute;inset-inline:0;margin:auto;top:46%;width:120px;height:120px;border-radius:50%;background:rgba(169,32,34,.25);place-items:center}
+.orb svg{width:54px;height:54px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.orb.live{background:var(--red);animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 22px rgba(169,32,34,.25)}}
+body.voice .orb{display:grid}body.voice .stage video,body.voice .stage .sg,body.voice #flip,body.voice #gdBtn,body.voice #intro .sg-mini{display:none}
+body.voice .stage{background:#0A2E40}body.voice .prompt{height:42%}
+@media(prefers-reduced-motion:reduce){.rec{transition:none}.orb.live{animation:none}}
 </style>
 </head>
 <body>
@@ -88,6 +93,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
   <video id="v" playsinline muted autoplay class="mir"></video>
   <svg class="sg" viewBox="0 0 180 320" preserveAspectRatio="none"></svg>
   <div class="prompt" id="prompt" title="לחיצה: עצירה או המשך"><div class="line"></div><div id="pTxt"></div></div>
+  <div class="orb" id="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
   <div class="hint" id="hint">הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.</div>
   <div class="timer" id="timer">0:00</div>
   <div class="cd" id="cd"></div>
@@ -111,7 +117,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 </section>
 
 <section class="scr" id="rev">
- <h2 style="margin:0;font-size:22px">להעלות את הטייק הזה לעריכה?</h2>
+ <h2 style="margin:0;font-size:22px" id="revT">להעלות את הטייק הזה לעריכה?</h2>
  <video id="rv" controls playsinline></video>
  <div id="status"></div>
  <div class="row">
@@ -125,27 +131,31 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 const $=s=>document.querySelector(s);
 document.querySelectorAll('svg.sg').forEach(x=>x.innerHTML=document.getElementById('guide').innerHTML);
 const OK_ORIGIN=o=>/^https:\/\/[a-z0-9-]+\.frame\.claudeusercontent\.com$/.test(o)||o==='https://claude.ai';
-let studio=null,studioOrigin='*',script='',title='',stream=null,facing='user',rec=null,chunks=[],blob=null,mime='',t0=0,secs=0,closeT=null,tick=null,scrolling=false,raf=null,wake=null;
+let voice=false,INTRO='',studio=null,studioOrigin='*',script='',title='',stream=null,facing='user',rec=null,chunks=[],blob=null,mime='',t0=0,secs=0,closeT=null,tick=null,scrolling=false,raf=null,wake=null;
 
 /* script from the studio */
 window.addEventListener('message',e=>{const d=e.data;if(!d||!d.cam||(e.source!==window.opener&&!OK_ORIGIN(e.origin)))return;studio=e.source;studioOrigin=e.origin;
- if(d.cam==='script'){clearTimeout(closeT);script=String(d.text||'');title=String(d.title||'');setScript();
+ if(d.cam==='script'){setMode(d.mode==='voice');clearTimeout(closeT);script=String(d.text||'');title=String(d.title||'');setScript();
   if(d.next){$('#prompt').scrollTop=0;$('#timer').textContent='0:00';$('#hint').style.display='';$('#send').disabled=false;status('');if(stream)show('cam')}}
  if(d.cam==='uploading')status('מעלה לסטודיו…');
- if(d.cam==='done'){$('#send').disabled=true;if(d.more){status('נשלח! עוברת לתסריט הבא…');return}status('נשלח לעריכה! הסרטון הערוך יחזור לסטודיו.');closeT=setTimeout(()=>{try{window.close()}catch(x){}},2200)}
+ if(d.cam==='done'){$('#send').disabled=true;if(d.more){status('נשלח! עוברת לתסריט הבא…');return}status(voice?'ההקלטה נשלחה לעריכה! הסרטון יחזור לסטודיו.':'נשלח לעריכה! הסרטון הערוך יחזור לסטודיו.');closeT=setTimeout(()=>{try{window.close()}catch(x){}},2200)}
  if(d.cam==='error')status(d.msg||'השליחה נכשלה. אפשר לנסות שוב, או לשמור לטלפון.')});
 if(window.opener){try{window.opener.postMessage({cam:'ready'},'*')}catch(e){}}
-try{const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('t='))script=h.slice(2)}catch(e){}
+try{let h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('m=voice&')){voice=true;h=h.slice(8)}if(h.startsWith('t='))script=h.slice(2)}catch(e){}
+function setMode(v){voice=v;document.body.classList.toggle('voice',v);const ul=$('#intro ul');if(!INTRO)INTRO=ul.innerHTML;
+ $('#intro h1').textContent=v?'הקלטת קול':'מצלמת הסטודיו';$('#start').textContent=v?'פתחי מיקרופון':'פתחי מצלמה';$('#revT').textContent=v?'להעלות את ההקלטה לעריכה?':'להעלות את הטייק הזה לעריכה?';
+ ul.innerHTML=v?'<li><b>מקום שקט</b>, בלי מוזיקה ובלי מזגן רועש.</li><li><b>הטלפון קרוב לפה</b>, בערך כף יד.</li><li>הטקסט גולל על המסך. <b>קוראים לאט</b>, כמו שמספרים לחברה.</li><li>לא צריך שיהיה מושלם. העריכה מנקה הפסקות.</li>':INTRO;
+ $('#rec').setAttribute('aria-label',v?'התחלת הקלטה':'התחלת צילום');setScript()}
 function setScript(){const clean=script.replace(/^\s*(הוק|כותרת|תסריט|כיתוב|טקסט על המסך)[^\n]*:\s*$/gm,'').trim();$('#pTxt').textContent=clean||'אין תסריט. אפשר לצלם חופשי.';
- $('#hint').textContent=(title?'עכשיו: '+title+'. ':'')+'הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.';
- $('#fromWhat').textContent=clean?('התסריט מוכן'+(title?': '+title:'')+'. הוא יגלול למעלה בזמן הצילום.'):'';}
-setScript();
+ $('#hint').textContent=(title?'עכשיו: '+title+'. ':'')+(voice?'מוכנה? לחצי על העיגול האדום וקראי בקול.':'הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.');
+ $('#fromWhat').textContent=clean?('התסריט מוכן'+(title?': '+title:'')+'. הוא יגלול למעלה בזמן '+(voice?'ההקלטה.':'הצילום.')):'';}
+setMode(voice);
 
 /* camera */
 async function openCam(){$('#err').textContent='';if(stream)stream.getTracks().forEach(t=>t.stop());
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
+ try{stream=await navigator.mediaDevices.getUserMedia(voice?{audio:{echoCancellation:true,noiseSuppression:true}}:{video:{facingMode:facing,width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
   const v=$('#v');v.srcObject=stream;v.classList.toggle('mir',facing==='user');show('cam');try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
- catch(e){$('#err').textContent=e&&e.name==='NotAllowedError'?'צריך לאשר גישה למצלמה ולמיקרופון. בדפדפן: הגדרות האתר, מצלמה, לאפשר.':'לא הצלחתי לפתוח מצלמה: '+(e&&e.message||e)}}
+ catch(e){$('#err').textContent=e&&e.name==='NotAllowedError'?(voice?'צריך לאשר גישה למיקרופון. בדפדפן: הגדרות האתר, מיקרופון, לאפשר.':'צריך לאשר גישה למצלמה ולמיקרופון. בדפדפן: הגדרות האתר, מצלמה, לאפשר.'):(voice?'לא הצלחתי לפתוח מיקרופון: ':'לא הצלחתי לפתוח מצלמה: ')+(e&&e.message||e)}}
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 $('#start').onclick=openCam;
 $('#flip').onclick=()=>{if(rec&&rec.state==='recording')return;facing=facing==='user'?'environment':'user';openCam()};
@@ -161,25 +171,25 @@ $('#prompt').onclick=()=>scrolling?scrollStop():scrollStart();
 $('#pPlay').onclick=()=>{if(scrolling){scrollStop();return}$('#prompt').scrollTop=0;scrollStart()};
 
 /* record */
-function pickMime(){const L=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];return window.MediaRecorder&&L.find(m=>MediaRecorder.isTypeSupported(m))||''}
+function pickMime(){const L=voice?['audio/mp4','audio/webm;codecs=opus','audio/webm']:['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];return window.MediaRecorder&&L.find(m=>MediaRecorder.isTypeSupported(m))||''}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 $('#rec').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return}if(!stream)return;
  scrollStop();$('#prompt').scrollTop=0;$('#hint').style.display='none';const cd=$('#cd');cd.classList.add('on');
  for(const n of [3,2,1]){cd.textContent=n;await new Promise(r=>setTimeout(r,850))}cd.classList.remove('on');
- const m=pickMime();chunks=[];rec=new MediaRecorder(stream,Object.assign({videoBitsPerSecond:2500000,audioBitsPerSecond:128000},m?{mimeType:m}:{}));
+ const m=pickMime();chunks=[];rec=new MediaRecorder(stream,Object.assign(voice?{audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000,audioBitsPerSecond:128000},m?{mimeType:m}:{}));
  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
- rec.onstop=()=>{clearInterval(tick);secs=Math.round((Date.now()-t0)/1000);scrollStop();$('#timer').classList.remove('live');$('#rec').classList.remove('stop');$('#rec').setAttribute('aria-label','התחלת צילום');
-  mime=(rec.mimeType||m||'video/webm').split(';')[0];blob=new Blob(chunks,{type:mime});const rv=$('#rv');if(rv.dataset.u)URL.revokeObjectURL(rv.dataset.u);rv.dataset.u=URL.createObjectURL(blob);rv.src=rv.dataset.u;
+ rec.onstop=()=>{clearInterval(tick);secs=Math.round((Date.now()-t0)/1000);scrollStop();$('#timer').classList.remove('live');$('#rec').classList.remove('stop');$('#rec').setAttribute('aria-label',voice?'התחלת הקלטה':'התחלת צילום');$('#orb').classList.remove('live');
+  mime=(rec.mimeType||m||(voice?'audio/webm':'video/webm')).split(';')[0];blob=new Blob(chunks,{type:mime});const rv=$('#rv');if(rv.dataset.u)URL.revokeObjectURL(rv.dataset.u);rv.dataset.u=URL.createObjectURL(blob);rv.src=rv.dataset.u;
   status('');$('#send').disabled=false;$('#save').style.display=studio||window.opener?'':'none';$('#send').textContent=studio||window.opener?'כן, להעלות לעריכה':'שמירה לטלפון';show('rev')};
- rec.start(1000);t0=Date.now();$('#timer').classList.add('live');$('#rec').classList.add('stop');$('#rec').setAttribute('aria-label','סיום צילום');
+ rec.start(1000);t0=Date.now();$('#timer').classList.add('live');$('#rec').classList.add('stop');$('#rec').setAttribute('aria-label',voice?'סיום הקלטה':'סיום צילום');$('#orb').classList.add('live');
  tick=setInterval(()=>{const el=(Date.now()-t0)/1000;$('#timer').textContent=fmt(el)+(el>=70?' · עד 1:30':'');if(el>=90&&rec&&rec.state==='recording')rec.stop()},250);scrollStart()};
 function status(t){$('#status').textContent=t}
 $('#again').onclick=()=>{$('#timer').textContent='0:00';$('#hint').style.display='';show('cam')};
-function saveLocal(){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='סרטון-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+(mime.includes('mp4')?'.mp4':'.webm');document.body.appendChild(a);a.click();a.remove()}
+function saveLocal(){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(voice?'הקלטה-':'סרטון-')+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+(voice?(mime.includes('mp4')?'.m4a':'.webm'):(mime.includes('mp4')?'.mp4':'.webm'));document.body.appendChild(a);a.click();a.remove()}
 $('#save').onclick=()=>{if(blob)saveLocal()};
 $('#send').onclick=()=>{if(!blob)return;const tgt=studio||window.opener;
- if(!tgt){saveLocal();status('נשמר לטלפון. העלי אותו בסטודיו, ב"הסרטונים שלי", דרך "העלאת סרטון שכבר צילמתי".');return}
- try{tgt.postMessage({cam:'video',blob,mime,title,secs},studioOrigin);status('שולחת לסטודיו… אם זה נתקע, חזרי ללשונית של הסטודיו.');$('#send').disabled=true}
+ if(!tgt){saveLocal();status((voice?'נשמר לטלפון. העלי את ההקלטה בסטודיו, ב"הסרטונים שלי".':'נשמר לטלפון. העלי אותו בסטודיו, ב"הסרטונים שלי", דרך "העלאת סרטון שכבר צילמתי".'));return}
+ try{tgt.postMessage({cam:'video',blob,mime,title,secs,kind:voice?'voice':'video'},studioOrigin);status('שולחת לסטודיו… אם זה נתקע, חזרי ללשונית של הסטודיו.');$('#send').disabled=true}
  catch(e){status('לא הצלחתי לשלוח. אפשר לשמור לטלפון.')}};
 </script>
 </body>
