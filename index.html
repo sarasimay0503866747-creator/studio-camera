@@ -125,17 +125,19 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 const $=s=>document.querySelector(s);
 document.querySelectorAll('svg.sg').forEach(x=>x.innerHTML=document.getElementById('guide').innerHTML);
 const OK_ORIGIN=o=>/^https:\/\/[a-z0-9-]+\.frame\.claudeusercontent\.com$/.test(o)||o==='https://claude.ai';
-let studio=null,studioOrigin='*',script='',title='',stream=null,facing='user',rec=null,chunks=[],blob=null,mime='',t0=0,secs=0,tick=null,scrolling=false,raf=null,wake=null;
+let studio=null,studioOrigin='*',script='',title='',stream=null,facing='user',rec=null,chunks=[],blob=null,mime='',t0=0,secs=0,closeT=null,tick=null,scrolling=false,raf=null,wake=null;
 
 /* script from the studio */
 window.addEventListener('message',e=>{const d=e.data;if(!d||!d.cam||(e.source!==window.opener&&!OK_ORIGIN(e.origin)))return;studio=e.source;studioOrigin=e.origin;
- if(d.cam==='script'){script=String(d.text||'');title=String(d.title||'');setScript()}
+ if(d.cam==='script'){clearTimeout(closeT);script=String(d.text||'');title=String(d.title||'');setScript();
+  if(d.next){$('#prompt').scrollTop=0;$('#timer').textContent='0:00';$('#hint').style.display='';$('#send').disabled=false;status('');if(stream)show('cam')}}
  if(d.cam==='uploading')status('מעלה לסטודיו…');
- if(d.cam==='done'){status('נשלח לעריכה! הסרטון הערוך יחזור לסטודיו.');$('#send').disabled=true;setTimeout(()=>{try{window.close()}catch(x){}},2200)}
+ if(d.cam==='done'){$('#send').disabled=true;if(d.more){status('נשלח! עוברת לתסריט הבא…');return}status('נשלח לעריכה! הסרטון הערוך יחזור לסטודיו.');closeT=setTimeout(()=>{try{window.close()}catch(x){}},2200)}
  if(d.cam==='error')status(d.msg||'השליחה נכשלה. אפשר לנסות שוב, או לשמור לטלפון.')});
 if(window.opener){try{window.opener.postMessage({cam:'ready'},'*')}catch(e){}}
 try{const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('t='))script=h.slice(2)}catch(e){}
 function setScript(){const clean=script.replace(/^\s*(הוק|כותרת|תסריט|כיתוב|טקסט על המסך)[^\n]*:\s*$/gm,'').trim();$('#pTxt').textContent=clean||'אין תסריט. אפשר לצלם חופשי.';
+ $('#hint').textContent=(title?'עכשיו: '+title+'. ':'')+'הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.';
  $('#fromWhat').textContent=clean?('התסריט מוכן'+(title?': '+title:'')+'. הוא יגלול למעלה בזמן הצילום.'):'';}
 setScript();
 
