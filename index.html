@@ -33,10 +33,14 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .sg .hd{fill:none;stroke:#fff;stroke-width:1.6;stroke-dasharray:5 4;opacity:.9}
 .sg .ey{stroke:#F3D9A4;stroke-width:1.8;stroke-dasharray:6 4}.sg .et{font:700 8px Heebo,Arial,sans-serif;fill:#F3D9A4;text-anchor:middle}
 .nogd .sg{display:none}
-.prompt{position:absolute;top:0;inset-inline:0;height:27%;background:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.55));overflow:hidden;padding:10px 16px 0;cursor:pointer}
+.prompt{position:absolute;top:0;inset-inline:0;height:32%;touch-action:none;background:linear-gradient(rgba(0,0,0,.72),rgba(0,0,0,.55));overflow:hidden;padding:10px 16px 0;cursor:pointer}
 .prompt::after{content:'';position:absolute;inset-inline:0;bottom:0;height:28px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .prompt .line{position:absolute;inset-inline:6px;top:34%;height:0;border-top:2px solid rgba(243,217,164,.55)}
-#pTxt{white-space:pre-wrap;font-size:26px;line-height:1.5;font-weight:700;padding-top:12%;padding-bottom:200px;text-shadow:0 1px 3px #000}
+#pTxt{white-space:pre-wrap;font-size:26px;line-height:1.5;font-weight:700;padding-top:12%;padding-bottom:60px;text-shadow:0 1px 3px #000;will-change:transform}
+.pq{position:absolute;inset-inline:0;top:32%;z-index:3;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px 8px;background:rgba(0,0,0,.55);font-size:13px;font-weight:700}
+.pq button{min-width:38px;height:34px;border-radius:10px;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font:900 15px Heebo,Arial,sans-serif;padding:0 8px}
+.pq .v{min-width:46px;text-align:center}.pq .sep{width:1px;height:22px;background:rgba(255,255,255,.3);margin:0 4px}
+#pEst{opacity:.85;font-weight:400;margin-inline-start:4px}
 .timer{position:absolute;bottom:10px;inset-inline-start:10px;background:rgba(0,0,0,.55);border-radius:99px;padding:3px 12px;font-weight:700;font-variant-numeric:tabular-nums}
 .timer.live{background:var(--red)}
 .cd{position:absolute;inset:0;display:none;place-items:center;font:900 110px Heebo,Arial,sans-serif;text-shadow:0 4px 24px rgba(0,0,0,.7)}.cd.on{display:grid}
@@ -59,7 +63,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .orb svg{width:54px;height:54px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .orb.live{background:var(--red);animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 22px rgba(169,32,34,.25)}}
 body.voice .orb{display:grid}body.voice .stage video,body.voice .stage .sg,body.voice #flip,body.voice #gdBtn,body.voice #intro .sg-mini{display:none}
-body.voice .stage{background:#0A2E40}body.voice .prompt{height:42%}
+body.voice .stage{background:#0A2E40}body.voice .prompt{height:42%}body.voice .pq{top:42%}
 @media(prefers-reduced-motion:reduce){.rec{transition:none}.orb.live{animation:none}}
 </style>
 </head>
@@ -92,14 +96,15 @@ body.voice .stage{background:#0A2E40}body.voice .prompt{height:42%}
  <div class="stage" id="stage">
   <video id="v" playsinline muted autoplay class="mir"></video>
   <svg class="sg" viewBox="0 0 180 320" preserveAspectRatio="none"></svg>
-  <div class="prompt" id="prompt" title="לחיצה: עצירה או המשך"><div class="line"></div><div id="pTxt"></div></div>
+  <div class="prompt" id="prompt" title="לחיצה: עצירה או המשך. גרירה: להזיז את הטקסט"><div class="line"></div><div id="pTxt"></div></div>
+  <div class="pq" id="pq"><button type="button" data-k="sp-" aria-label="לאט יותר">−</button><span class="v" id="spV"></span><button type="button" data-k="sp+" aria-label="מהר יותר">+</button><span class="sep"></span><button type="button" data-k="fs-" aria-label="טקסט קטן יותר">א−</button><button type="button" data-k="fs+" aria-label="טקסט גדול יותר">א+</button><span id="pEst"></span></div>
   <div class="orb" id="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
   <div class="hint" id="hint">הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.</div>
   <div class="timer" id="timer">0:00</div>
   <div class="cd" id="cd"></div>
   <div class="panel" id="panel">
    <label>גודל טקסט <input type="range" id="fs" min="18" max="44" value="26"></label>
-   <label>מהירות גלילה <input type="range" id="sp" min="1" max="10" value="4"></label>
+   <label>מהירות גלילה <input type="range" id="sp" min="1" max="12" step="0.5" value="4"></label>
    <button class="ghost" id="panelX" style="margin-top:6px">סגירה</button>
   </div>
  </div>
@@ -136,7 +141,7 @@ let voice=false,INTRO='',studio=null,studioOrigin='*',script='',title='',stream=
 /* script from the studio */
 window.addEventListener('message',e=>{const d=e.data;if(!d||!d.cam||(e.source!==window.opener&&!OK_ORIGIN(e.origin)))return;studio=e.source;studioOrigin=e.origin;
  if(d.cam==='script'){setMode(d.mode==='voice');clearTimeout(closeT);script=String(d.text||'');title=String(d.title||'');setScript();
-  if(d.next){$('#prompt').scrollTop=0;$('#timer').textContent='0:00';$('#hint').style.display='';$('#send').disabled=false;status('');if(stream)show('cam')}}
+  if(d.next){pTo(0);$('#timer').textContent='0:00';$('#hint').style.display='';$('#send').disabled=false;status('');if(stream)show('cam')}}
  if(d.cam==='uploading')status('מעלה לסטודיו…');
  if(d.cam==='done'){$('#send').disabled=true;if(d.more){status('נשלח! עוברת לתסריט הבא…');return}status(voice?'ההקלטה נשלחה לעריכה! הסרטון יחזור לסטודיו.':'נשלח לעריכה! הסרטון הערוך יחזור לסטודיו.');closeT=setTimeout(()=>{try{window.close()}catch(x){}},2200)}
  if(d.cam==='error')status(d.msg||'השליחה נכשלה. אפשר לנסות שוב, או לשמור לטלפון.')});
@@ -148,37 +153,61 @@ function setMode(v){voice=v;document.body.classList.toggle('voice',v);const ul=$
  $('#rec').setAttribute('aria-label',v?'התחלת הקלטה':'התחלת צילום');setScript()}
 function setScript(){const clean=script.replace(/^\s*(הוק|כותרת|תסריט|כיתוב|טקסט על המסך)[^\n]*:\s*$/gm,'').trim();$('#pTxt').textContent=clean||'אין תסריט. אפשר לצלם חופשי.';
  $('#hint').textContent=(title?'עכשיו: '+title+'. ':'')+(voice?'מוכנה? לחצי על העיגול האדום וקראי בקול.':'הפנים במסגרת, העיניים על הקו. מוכנה? לחצי על העיגול האדום.');
- $('#fromWhat').textContent=clean?('התסריט מוכן'+(title?': '+title:'')+'. הוא יגלול למעלה בזמן '+(voice?'ההקלטה.':'הצילום.')):'';}
+ setTimeout(pUI,0);$('#fromWhat').textContent=clean?('התסריט מוכן'+(title?': '+title:'')+'. הוא יגלול למעלה בזמן '+(voice?'ההקלטה.':'הצילום.')):'';}
 setMode(voice);
 
 /* camera */
 async function openCam(){$('#err').textContent='';if(stream)stream.getTracks().forEach(t=>t.stop());
  try{stream=await navigator.mediaDevices.getUserMedia(voice?{audio:{echoCancellation:true,noiseSuppression:true}}:{video:{facingMode:facing,width:{ideal:720},height:{ideal:1280}},audio:{echoCancellation:true,noiseSuppression:true}});
-  const v=$('#v');v.srcObject=stream;v.classList.toggle('mir',facing==='user');show('cam');try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+  const v=$('#v');v.srcObject=stream;v.classList.toggle('mir',facing==='user');show('cam');setTimeout(pUI,50);try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
  catch(e){$('#err').textContent=e&&e.name==='NotAllowedError'?(voice?'צריך לאשר גישה למיקרופון. בדפדפן: הגדרות האתר, מיקרופון, לאפשר.':'צריך לאשר גישה למצלמה ולמיקרופון. בדפדפן: הגדרות האתר, מצלמה, לאפשר.'):(voice?'לא הצלחתי לפתוח מיקרופון: ':'לא הצלחתי לפתוח מצלמה: ')+(e&&e.message||e)}}
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 $('#start').onclick=openCam;
 $('#flip').onclick=()=>{if(rec&&rec.state==='recording')return;facing=facing==='user'?'environment':'user';openCam()};
 $('#gdBtn').onclick=()=>{$('#stage').classList.toggle('nogd');$('#gdBtn').classList.toggle('on')};
 $('#setBtn').onclick=()=>$('#panel').classList.add('on');$('#panelX').onclick=()=>$('#panel').classList.remove('on');
-$('#fs').oninput=e=>$('#pTxt').style.fontSize=e.target.value+'px';
+
 
 /* teleprompter */
-function scrollStart(){if(scrolling)return;scrolling=true;const box=$('#prompt');let last=performance.now();
- const step=n=>{const dt=n-last;last=n;box.scrollTop+=(+$('#sp').value)*dt*0.012;if(scrolling)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);$('#pPlay').classList.add('on')}
+let pPos=0;
+const PK='studio-cam-prompt';try{const o=JSON.parse(localStorage.getItem(PK)||'{}');if(o.sp)$('#sp').value=o.sp;if(o.fs)$('#fs').value=o.fs}catch(e){}
+function pSave(){try{localStorage.setItem(PK,JSON.stringify({sp:+$('#sp').value,fs:+$('#fs').value}))}catch(e){}}
+function pFs(){return +$('#fs').value}
+function pSpeed(){return (+$('#sp').value)*0.12*pFs()*1.5} /* px per second: speed in lines */
+function pMax(){const t=$('#pTxt'),b=$('#prompt');return Math.max(0,t.scrollHeight-b.clientHeight*0.34)}
+function pApply(){pPos=Math.max(0,Math.min(pPos,pMax()));$('#pTxt').style.transform='translateY('+(-pPos)+'px)'}
+function pTo(v){pPos=v;pApply()}
+function pUI(){$('#pTxt').style.fontSize=pFs()+'px';$('#spV').textContent='מהירות '+(+$('#sp').value);
+ const total=pMax()/pSpeed();$('#pEst').textContent=isFinite(total)&&total>0?'· כל הטקסט בערך '+fmt(total):'';pApply()}
+function scrollStart(){if(scrolling)return;scrolling=true;let last=performance.now();
+ const step=n=>{const dt=Math.min(100,n-last);last=n;pPos+=pSpeed()*dt/1000;pApply();if(scrolling)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);$('#pPlay').classList.add('on')}
 function scrollStop(){scrolling=false;cancelAnimationFrame(raf);$('#pPlay').classList.remove('on')}
-$('#prompt').onclick=()=>scrolling?scrollStop():scrollStart();
-$('#pPlay').onclick=()=>{if(scrolling){scrollStop();return}$('#prompt').scrollTop=0;scrollStart()};
+let drag=null;
+$('#prompt').addEventListener('pointerdown',e=>{drag={y:e.clientY,p:pPos,moved:false,was:scrolling};try{$('#prompt').setPointerCapture(e.pointerId)}catch(x){}});
+$('#prompt').addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>6){drag.moved=true;pTo(drag.p-dy)}});
+$('#prompt').addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(!d.moved){scrolling?scrollStop():scrollStart()}});
+$('#pq').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+ if(k==='sp-'||k==='sp+'){const r=$('#sp');r.value=Math.max(+r.min,Math.min(+r.max,+r.value+(k==='sp+'?0.5:-0.5)))}
+ else{const r=$('#fs');r.value=Math.max(+r.min,Math.min(+r.max,+r.value+(k==='fs+'?2:-2)))}pSave();pUI()});
+$('#sp').addEventListener('input',()=>{pSave();pUI()});$('#fs').addEventListener('input',()=>{pSave();pUI()});
+window.addEventListener('resize',pUI);
+$('#pPlay').onclick=()=>{if(scrolling){scrollStop();return}pTo(0);scrollStart()};
 
 /* record */
+let cv=null,cvRaf=null;
+function portraitStream(){const v=$('#v');if(voice||!HTMLCanvasElement.prototype.captureStream)return stream;
+ const W=720,H=1280;cv=cv||document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+ const draw=()=>{const vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh){const sc=Math.max(W/vw,H/vh),dw=vw*sc,dh=vh*sc;ctx.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh)}cvRaf=requestAnimationFrame(draw)};draw();
+ return new MediaStream([...cv.captureStream(30).getVideoTracks(),...stream.getAudioTracks()])}
+function portraitStop(){cancelAnimationFrame(cvRaf);cvRaf=null}
 function pickMime(){const L=voice?['audio/mp4','audio/webm;codecs=opus','audio/webm']:['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];return window.MediaRecorder&&L.find(m=>MediaRecorder.isTypeSupported(m))||''}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 $('#rec').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return}if(!stream)return;
- scrollStop();$('#prompt').scrollTop=0;$('#hint').style.display='none';const cd=$('#cd');cd.classList.add('on');
+ scrollStop();pTo(0);$('#hint').style.display='none';const cd=$('#cd');cd.classList.add('on');
  for(const n of [3,2,1]){cd.textContent=n;await new Promise(r=>setTimeout(r,850))}cd.classList.remove('on');
- const m=pickMime();chunks=[];rec=new MediaRecorder(stream,Object.assign(voice?{audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000,audioBitsPerSecond:128000},m?{mimeType:m}:{}));
+ const m=pickMime();chunks=[];const rs=portraitStream();rec=new MediaRecorder(rs,Object.assign(voice?{audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000,audioBitsPerSecond:128000},m?{mimeType:m}:{}));
  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
- rec.onstop=()=>{clearInterval(tick);secs=Math.round((Date.now()-t0)/1000);scrollStop();$('#timer').classList.remove('live');$('#rec').classList.remove('stop');$('#rec').setAttribute('aria-label',voice?'התחלת הקלטה':'התחלת צילום');$('#orb').classList.remove('live');
+ rec.onstop=()=>{clearInterval(tick);portraitStop();secs=Math.round((Date.now()-t0)/1000);scrollStop();$('#timer').classList.remove('live');$('#rec').classList.remove('stop');$('#rec').setAttribute('aria-label',voice?'התחלת הקלטה':'התחלת צילום');$('#orb').classList.remove('live');
   mime=(rec.mimeType||m||(voice?'audio/webm':'video/webm')).split(';')[0];blob=new Blob(chunks,{type:mime});const rv=$('#rv');if(rv.dataset.u)URL.revokeObjectURL(rv.dataset.u);rv.dataset.u=URL.createObjectURL(blob);rv.src=rv.dataset.u;
   status('');$('#send').disabled=false;$('#save').style.display=studio||window.opener?'':'none';$('#send').textContent=studio||window.opener?'כן, להעלות לעריכה':'שמירה לטלפון';show('rev')};
  rec.start(1000);t0=Date.now();$('#timer').classList.add('live');$('#rec').classList.add('stop');$('#rec').setAttribute('aria-label',voice?'סיום הקלטה':'סיום צילום');$('#orb').classList.add('live');
