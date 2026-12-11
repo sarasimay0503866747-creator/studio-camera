@@ -161,10 +161,12 @@ setMode(voice);
 
 /* camera */
 async function openCam(){$('#err').textContent='';if(stream)stream.getTracks().forEach(t=>t.stop());
- try{stream=await navigator.mediaDevices.getUserMedia(voice?{audio:{echoCancellation:true,noiseSuppression:true}}:{video:{facingMode:facing,width:{ideal:1920},height:{ideal:1920},resizeMode:'none'},audio:{echoCancellation:true,noiseSuppression:true}});
+ try{const AU={echoCancellation:IOS,noiseSuppression:true,autoGainControl:true,channelCount:1};
+  const VI=IOS?{facingMode:facing,width:{ideal:1080},height:{ideal:1920}}:{facingMode:facing,width:{ideal:1920},height:{ideal:1920},resizeMode:'none'};
+  stream=await navigator.mediaDevices.getUserMedia(voice?{audio:AU}:{video:VI,audio:AU});
   const v=$('#v');v.srcObject=stream;v.classList.toggle('mir',facing==='user');const vb=$('#vbg');vb.srcObject=stream;vb.classList.toggle('mir',facing==='user');show('cam');
   if(!voice){const tr=stream.getVideoTracks()[0];try{const cp=tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.zoom)await tr.applyConstraints({advanced:[{zoom:cp.zoom.min}]})}catch(e){}
-   v.onloadedmetadata=()=>{if(frameUser==null){const a=v.videoWidth/v.videoHeight;setFrame(a>0.8?'fit':'fill')}else setFrame(frameUser)}}setTimeout(pUI,50);try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+   v.onloadedmetadata=()=>{if(frameUser==null){const a=v.videoWidth/v.videoHeight;setFrame(!IOS&&a>0.8?'fit':'fill')}else setFrame(frameUser)}}setTimeout(pUI,50);try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
  catch(e){$('#err').textContent=e&&e.name==='NotAllowedError'?(voice?'צריך לאשר גישה למיקרופון. בדפדפן: הגדרות האתר, מיקרופון, לאפשר.':'צריך לאשר גישה למצלמה ולמיקרופון. בדפדפן: הגדרות האתר, מצלמה, לאפשר.'):(voice?'לא הצלחתי לפתוח מיקרופון: ':'לא הצלחתי לפתוח מצלמה: ')+(e&&e.message||e)}}
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 $('#start').onclick=openCam;
@@ -173,6 +175,14 @@ $('#gdBtn').onclick=()=>{$('#stage').classList.toggle('nogd');$('#gdBtn').classL
 $('#setBtn').onclick=()=>$('#panel').classList.add('on');$('#panelX').onclick=()=>$('#panel').classList.remove('on');
 
 
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* louder, even voice on Android: compressor + gain (iOS keeps the raw track) */
+let actx=null;
+function voiceTracks(){const a=stream.getAudioTracks();if(IOS||!a.length||!window.AudioContext)return a;
+ try{actx=actx||new AudioContext();if(actx.state==='suspended')actx.resume();const src=actx.createMediaStreamSource(new MediaStream(a));
+  const c=actx.createDynamicsCompressor();c.threshold.value=-32;c.knee.value=18;c.ratio.value=4;c.attack.value=0.004;c.release.value=0.25;
+  const g=actx.createGain();g.gain.value=2.2;const d=actx.createMediaStreamDestination();src.connect(c);c.connect(g);g.connect(d);
+  return d.stream.getAudioTracks()}catch(e){return a}}
 /* framing: fill = crop to 9:16, fit = whole picture on blurred background */
 let frameMode='fill',frameUser=null;try{frameUser=localStorage.getItem('studio-cam-frame')}catch(e){}
 function setFrame(m){frameMode=m;$('#stage').classList.toggle('fit',m==='fit');$('#fitBtn').textContent=m==='fit'?'קרוב':'רחוק';$('#fitBtn').setAttribute('aria-label',m==='fit'?'מסגור קרוב יותר':'מסגור רחוק יותר')}
@@ -205,18 +215,18 @@ $('#pPlay').onclick=()=>{if(scrolling){scrollStop();return}pTo(0);scrollStart()}
 
 /* record */
 let cv=null,cvRaf=null;
-function portraitStream(){const v=$('#v');if(voice||!HTMLCanvasElement.prototype.captureStream)return stream;
+function portraitStream(){const v=$('#v');if(voice)return new MediaStream(voiceTracks());if(!HTMLCanvasElement.prototype.captureStream)return new MediaStream([...stream.getVideoTracks(),...voiceTracks()]);
  const W=720,H=1280;cv=cv||document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
  const draw=()=>{const vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh){const sc=Math.max(W/vw,H/vh),dw=vw*sc,dh=vh*sc;
   if(frameMode==='fit'){ctx.save();if('filter' in ctx)ctx.filter='blur(28px) brightness(0.7)';ctx.drawImage(v,(W-dw)/2-40,(H-dh)/2-40,dw+80,dh+80);ctx.restore();if(!('filter' in ctx)){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,H)}
    const s2=Math.min(W/vw,H/vh),fw=vw*s2,fh=vh*s2;ctx.drawImage(v,(W-fw)/2,(H-fh)/2,fw,fh)}
   else ctx.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh)}cvRaf=requestAnimationFrame(draw)};draw();
- return new MediaStream([...cv.captureStream(30).getVideoTracks(),...stream.getAudioTracks()])}
+ return new MediaStream([...cv.captureStream(30).getVideoTracks(),...voiceTracks()])}
 function portraitStop(){cancelAnimationFrame(cvRaf);cvRaf=null}
 function pickMime(){const L=voice?['audio/mp4','audio/webm;codecs=opus','audio/webm']:['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];return window.MediaRecorder&&L.find(m=>MediaRecorder.isTypeSupported(m))||''}
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 $('#rec').onclick=async()=>{if(rec&&rec.state==='recording'){rec.stop();return}if(!stream)return;
- scrollStop();pTo(0);$('#hint').style.display='none';const cd=$('#cd');cd.classList.add('on');
+ if(!IOS&&window.AudioContext){try{actx=actx||new AudioContext();actx.resume()}catch(e){}}scrollStop();pTo(0);$('#hint').style.display='none';const cd=$('#cd');cd.classList.add('on');
  for(const n of [3,2,1]){cd.textContent=n;await new Promise(r=>setTimeout(r,850))}cd.classList.remove('on');
  const m=pickMime();chunks=[];const rs=portraitStream();rec=new MediaRecorder(rs,Object.assign(voice?{audioBitsPerSecond:128000}:{videoBitsPerSecond:2500000,audioBitsPerSecond:128000},m?{mimeType:m}:{}));
  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
