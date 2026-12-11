@@ -162,11 +162,11 @@ setMode(voice);
 /* camera */
 async function openCam(){$('#err').textContent='';if(stream)stream.getTracks().forEach(t=>t.stop());
  try{const AU={echoCancellation:IOS,noiseSuppression:true,autoGainControl:true,channelCount:1};
-  const VI=IOS?{facingMode:facing,width:{ideal:1080},height:{ideal:1920}}:{facingMode:facing,width:{ideal:1920},height:{ideal:1920},resizeMode:'none'};
+  const VI=IOS?{facingMode:facing,width:{ideal:720},height:{ideal:1280}}:{facingMode:facing,width:{ideal:1920},height:{ideal:1920},resizeMode:'none'};
   stream=await navigator.mediaDevices.getUserMedia(voice?{audio:AU}:{video:VI,audio:AU});
   const v=$('#v');v.srcObject=stream;v.classList.toggle('mir',facing==='user');const vb=$('#vbg');vb.srcObject=stream;vb.classList.toggle('mir',facing==='user');show('cam');
   if(!voice){const tr=stream.getVideoTracks()[0];try{const cp=tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.zoom)await tr.applyConstraints({advanced:[{zoom:cp.zoom.min}]})}catch(e){}
-   v.onloadedmetadata=()=>{if(frameUser==null){const a=v.videoWidth/v.videoHeight;setFrame(!IOS&&a>0.8?'fit':'fill')}else setFrame(frameUser)}}setTimeout(pUI,50);try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
+   v.onloadedmetadata=()=>{if(IOS){setFrame('fill');return}/*IOSFILL*/if(frameUser==null){const a=v.videoWidth/v.videoHeight;setFrame(!IOS&&a>0.8?'fit':'fill')}else setFrame(frameUser)}}setTimeout(pUI,50);try{wake=await navigator.wakeLock.request('screen')}catch(e){}}
  catch(e){$('#err').textContent=e&&e.name==='NotAllowedError'?(voice?'צריך לאשר גישה למיקרופון. בדפדפן: הגדרות האתר, מיקרופון, לאפשר.':'צריך לאשר גישה למצלמה ולמיקרופון. בדפדפן: הגדרות האתר, מצלמה, לאפשר.'):(voice?'לא הצלחתי לפתוח מיקרופון: ':'לא הצלחתי לפתוח מצלמה: ')+(e&&e.message||e)}}
 function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id))}
 $('#start').onclick=openCam;
