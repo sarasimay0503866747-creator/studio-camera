@@ -16,6 +16,8 @@ h1{font-size:26px;font-weight:900;margin:4px 0 4px}
 .q{margin:0 0 16px;opacity:.8}
 .mic{display:grid;place-items:center;width:132px;height:132px;margin:10px auto 6px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(169,32,34,.3)}
 .mic svg{width:56px;height:56px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mic.off{background:#7a8a93;box-shadow:none}
+#st{font-size:18px}#st.rec{color:var(--red)}#st.stop{color:var(--ink)}
 .mic.live{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 22px rgba(169,32,34,.2)}}
 #st{text-align:center;font-weight:700;min-height:28px;margin:4px 0 12px}
 textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;color:inherit;background:#fff;resize:vertical}
@@ -32,33 +34,40 @@ textarea{width:100%;min-height:180px;border:1.5px solid var(--line);border-radiu
 <body>
 <main>
  <h1>מדברים, וזה נכתב</h1>
- <p class="q" id="q">לחצי על המיקרופון ודברי. כשתסיימי, לחצי "סיימתי".</p>
- <button class="mic" id="mic" type="button" aria-label="התחלת הקלטה"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
- <div id="st" aria-live="polite"></div>
+ <p class="q" id="q">1. לוחצים על המיקרופון ומדברים. 2. לוחצים "להעתיק ולחזור ל-Claude".</p>
+ <button class="mic off" id="mic" type="button" aria-label="התחלת הקלטה"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+ <div id="st" aria-live="polite" class="stop">לא מקליטה. לחצי על המיקרופון כדי להתחיל.</div>
  <textarea id="out" placeholder="מה שתגידי יופיע כאן. אפשר גם לתקן בידיים."></textarea>
- <div class="row"><button class="btn" id="done" type="button">סיימתי, להעתיק ולחזור</button><button class="btn ghost" id="clear" type="button">לנקות</button></div>
+ <div class="row"><button class="btn" id="done" type="button">להעתיק ולחזור ל-Claude</button><button class="btn ghost" id="clear" type="button">למחוק</button></div>
  <div class="box" id="noRec" hidden><b>בטלפון הזה אין הקלטה בדפדפן.</b> אפשר לדבר דרך המקלדת:
   <ol><li>לחצי על השדה הלבן.</li><li>לחצי על המיקרופון הקטן שבמקלדת, ליד הרווח.</li><li>דברי, ואחר כך "סיימתי".</li></ol></div>
- <div class="box" id="back" hidden><b>הועתק.</b>
-  <ol><li>חזרי לאפליקציה של Claude, לסטודיו.</li><li>לחצי על הכפתור <b>"להדביק את מה שהקלטתי"</b> שמחכה ליד השדה.</li></ol></div>
+ <div class="box" id="back" hidden><b>הטקסט מוכן להדבקה.</b> הטלפון לא מאפשר להעביר אותו לבד, אז עוד שני צעדים:
+  <ol><li>חזרי לאפליקציה של Claude (בפינה למעלה).</li><li>בשדה מחכה כפתור צהוב: <b>"להדביק את מה שהקלטתי"</b>. לוחצים, וזה בפנים.</li></ol></div>
 </main>
 <script>
+window.onerror=(m)=>{const st=document.getElementById("st");if(st){st.className="stop";st.textContent="משהו נתקע: "+String(m).slice(0,90)+". נסי לסגור את הדף ולפתוח שוב."}};
 const $=s=>document.querySelector(s);
 const P=new URLSearchParams(location.hash.slice(1));const FIELD=P.get('f')||'',LABEL=P.get('q')||'';
-if(LABEL)$('#q').textContent='בשביל השדה "'+LABEL+'". לחצי על המיקרופון ודברי. כשתסיימי, לחצי "סיימתי".';
+
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,on=false,base='',interim='';
 function paint(){$('#out').value=(base+(interim?(base&&!/\s$/.test(base)?' ':'')+interim:'')).trimStart()}
-function setOn(v){on=v;$('#mic').classList.toggle('live',v);$('#mic').setAttribute('aria-label',v?'עצירת הקלטה':'התחלת הקלטה');$('#st').textContent=v?'מקשיבה… דברי':''}
+/* WATCHDOG */let want=false,alive=false,wd=null;
+function paintSt(msg){const m=$('#mic'),st=$('#st');m.classList.toggle('live',alive);m.classList.toggle('off',!alive);m.setAttribute('aria-label',alive?'עצירת הקלטה':'התחלת הקלטה');
+ st.className=alive?'rec':'stop';st.textContent=msg||(alive?'מקליטה עכשיו. דברי.':'לא מקליטה. לחצי על המיקרופון כדי להתחיל.')}
+function setOn(v,msg){on=v;want=v;if(!v)alive=false;paintSt(msg)}
 function start(){if(!SR){$('#noRec').hidden=false;$('#out').focus();return}
  base=$('#out').value;interim='';rec=new SR();rec.lang='he-IL';rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{let fin='';interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else interim+=r[0].transcript}
   if(fin){base=(base&&!/\s$/.test(base)?base+' ':base)+fin.trim()}paint()};
- rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setOn(false);$('#st').textContent='צריך לאשר מיקרופון. אפשר גם לדבר דרך המיקרופון של המקלדת.';$('#noRec').hidden=false}};
- rec.onend=()=>{interim='';paint();if(on){try{rec.start()}catch(_){setOn(false)}}};
- try{rec.start();setOn(true)}catch(e){$('#noRec').hidden=false}}
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setOn(false,'צריך לאשר מיקרופון. אפשר גם לדבר דרך המיקרופון של המקלדת.');$('#noRec').hidden=false}};
+ rec.onstart=()=>{alive=true;clearTimeout(wd);paintSt()};
+ rec.onend=()=>{alive=false;interim='';paint();
+  if(want){paintSt('רגע…');try{rec.start()}catch(_){}clearTimeout(wd);wd=setTimeout(()=>{if(!alive){setOn(false,'ההקלטה נעצרה. לחצי על המיקרופון כדי להמשיך מאיפה שעצרת.');if(navigator.vibrate)navigator.vibrate(120)}},1500)}
+  else paintSt()};
+ want=true;on=true;try{rec.start();paintSt('רגע…');clearTimeout(wd);wd=setTimeout(()=>{if(!alive)setOn(false,'ההקלטה לא התחילה. לחצי שוב על המיקרופון.')},2500)}catch(e){setOn(false);$('#noRec').hidden=false}}
 function stop(){setOn(false);try{rec&&rec.stop()}catch(_){}}
-$('#mic').onclick=()=>on?stop():start();
-$('#clear').onclick=()=>{base='';interim='';$('#out').value=''};
+$('#mic').onclick=()=>(on&&alive)?stop():start();
+$('#clear').onclick=()=>{if($('#out').value&&!confirm('למחוק את כל מה שנכתב?'))return;base='';interim='';$('#out').value=''};
 $('#out').addEventListener('input',()=>{base=$('#out').value;interim=''});
 $('#done').onclick=async()=>{stop();const t=$('#out').value.trim();if(!t){$('#st').textContent='עוד לא נכתב כלום.';return}
  if(window.opener){try{window.opener.postMessage({dict:'text',field:FIELD,text:t},'*');$('#st').textContent='נשלח לסטודיו.';setTimeout(()=>{try{window.close()}catch(_){}},900);return}catch(_){}}

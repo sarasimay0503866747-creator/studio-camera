@@ -179,7 +179,11 @@ window.addEventListener('message',e=>{const d=e.data;if(!d||!d.cam||(e.source!==
  if(d.cam==='done'){$('#send').disabled=true;sent=true;sClear();$('#pend').hidden=true;if(d.more){status('נשמר בסטודיו. עוברת לתסריט הבא…');return}status(voice?'ההקלטה נשמרה בסטודיו ונשלחה לעריכה.':'הסרטון נשמר בסטודיו ונשלח לעריכה. הגרסה הערוכה תחזור לסטודיו.');closeT=setTimeout(()=>{try{window.close()}catch(x){}},2200)}
  if(d.cam==='error'){$('#send').disabled=false;status((d.msg||'השליחה נכשלה.')+' הצילום עדיין שמור בטלפון.')}});
 if(window.opener){try{window.opener.postMessage({cam:'ready'},'*')}catch(e){}}
-try{let h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('m=voice&')){voice=true;h=h.slice(8)}if(h.startsWith('t='))script=h.slice(2)}catch(e){}
+function longTxt(s){const H='abcdefghijklmnopqrstuvwxyzA';let o='',i=0;while(i<s.length){const ch=s[i];
+ if(ch==='*'){o+=s[i+1]||'';i+=2;continue}if(ch==='('){const j=s.indexOf(')',i);o+=String.fromCodePoint(parseInt(s.slice(i+1,j),36));i=j+1;continue}
+ const k=H.indexOf(ch);if(k>=0)o+=String.fromCodePoint(0x5D0+k);else if(ch==='_')o+=' ';else if(ch==='~')o+='\n';else o+=ch;i++}return o}
+try{let raw=location.hash.slice(1);if(raw.startsWith('m=voice&')){voice=true;raw=raw.slice(8)}
+ if(raw.startsWith('h='))script=longTxt(raw.slice(2));else{const h=decodeURIComponent(raw);if(h.startsWith('t='))script=h.slice(2)}}catch(e){}
 function setMode(v){voice=v;document.body.classList.toggle('voice',v);const ul=$('#intro ul');if(!INTRO)INTRO=ul.innerHTML;
  $('#intro h1').textContent=v?'הקלטת קול':'מצלמת הסטודיו';$('#start').textContent=v?'פתחי מיקרופון':'פתחי מצלמה';$('#revT').textContent=v?'להעלות את ההקלטה לעריכה?':'להעלות את הטייק הזה לעריכה?';
  ul.innerHTML=v?'<li><b>מקום שקט</b>, בלי מוזיקה ובלי מזגן רועש.</li><li><b>הטלפון קרוב לפה</b>, בערך כף יד.</li><li>הטקסט גולל על המסך. <b>קוראים לאט</b>, כמו שמספרים לחברה.</li><li>לא צריך שיהיה מושלם. העריכה מנקה הפסקות.</li>':INTRO;
